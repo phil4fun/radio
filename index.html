@@ -84,6 +84,7 @@ main{max-width:1100px;margin:auto;padding:8px 20px}
   </div>
 </div>
 <audio id="au" preload="none"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"></script>
 <script>
 {
 const SERVERS=['de1','de2','fi1','nl1','at1'].map(s=>`https://${s}.api.radio-browser.info`);
@@ -91,10 +92,10 @@ const $=id=>document.getElementById(id);
 const au=$('au');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const GENRES=['Tutte','pop','rock','news','talk','dance','jazz','classical','80s','90s','italian','hits','sport','roma'];
-let tab='it',genre='Tutte',italy=[],shown=[],world=[],favs=ls.get('favs',[]),cur=null,searchT;
+let hls=null,tab='it',genre='Tutte',italy=[],shown=[],world=[],favs=ls.get('favs',[]),cur=null,searchT;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const clean=a=>{const seen=new Set();return a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https://')&&!s.hls&&s.lastcheckok).filter(s=>{const k=s.name.trim().toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,logo:s.favicon&&s.favicon.startsWith('https://')?s.favicon:'',tags:(s.tags||'').toLowerCase(),city:s.state||'',country:s.country||'',codec:s.codec,br:s.bitrate}))};
+const clean=a=>{const seen=new Set();return a.filter(s=>s.url_resolved&&/^https?:\/\//.test(s.url_resolved)&&s.lastcheckok).filter(s=>{const k=s.name.trim().toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved.replace(/^http:/,'https:'),logo:s.favicon&&s.favicon.startsWith('https://')?s.favicon:'',tags:(s.tags||'').toLowerCase(),city:s.state||'',country:s.country||'',codec:s.codec,br:s.bitrate}))};
 
 async function api(path){
   for(const s of SERVERS.sort(()=>Math.random()-.5)){
@@ -104,17 +105,17 @@ async function api(path){
 }
 
 async function loadItaly(){
-  const cached=ls.get('italy',null);
+  const cached=ls.get('italy2',null);
   if(cached&&Date.now()-cached.t<86400000){italy=cached.d;render()}
   try{
-    const d=await api('/json/stations/search?countrycode=IT&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=600');
-    italy=clean(d);ls.set('italy',{t:Date.now(),d:italy});render();
+    const d=await api('/json/stations/search?countrycode=IT&hidebroken=true&order=clickcount&reverse=true&limit=800');
+    italy=clean(d);ls.set('italy2',{t:Date.now(),d:italy});render();
   }catch{if(!italy.length)$('info').textContent='Impossibile caricare le radio: controlla la connessione.'}
 }
 
 async function searchWorld(q){
   $('info').textContent='Ricerca in corso…';
-  try{world=clean(await api('/json/stations/search?name='+encodeURIComponent(q)+'&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=120'));render()}
+  try{world=clean(await api('/json/stations/search?name='+encodeURIComponent(q)+'&hidebroken=true&order=clickcount&reverse=true&limit=150'));render()}
   catch{$('info').textContent='Ricerca non riuscita, riprova.'}
 }
 
@@ -146,21 +147,29 @@ function setNow(state){
   document.title=state==='play'?`▶ ${cur.name}`:'Radio';
 }
 
+function stop(){if(hls){hls.destroy();hls=null}au.pause();au.removeAttribute('src');au.load()}
+function start(url){
+  stop();setNow('load');
+  if(/\.m3u8(\?|$)/i.test(url)&&window.Hls&&Hls.isSupported()){
+    hls=new Hls({lowLatencyMode:false});hls.loadSource(url);hls.attachMedia(au);
+    hls.on(Hls.Events.MANIFEST_PARSED,()=>au.play().catch(()=>setNow('err')));
+    hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)setNow('err')});
+  }else{au.src=url;au.play().catch(()=>setNow('err'))}
+}
 function play(s){
   cur=s;ls.set('last',s);
-  au.src=s.url;setNow('load');
-  au.play().catch(()=>setNow('err'));
+  start(s.url);
   if('mediaSession' in navigator){
     navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:'Radio in diretta',artwork:s.logo?[{src:s.logo,sizes:'512x512'}]:[]});
   }
   render();
 }
-function toggle(){if(!cur)return;if(au.paused){au.src=cur.url;setNow('load');au.play().catch(()=>setNow('err'))}else{au.pause();au.removeAttribute('src');au.load();setNow('pause')}}
+function toggle(){if(!cur)return;if(au.paused)start(cur.url);else{stop();setNow('pause')}}
 function step(d){if(!shown.length)return;let i=cur?shown.findIndex(s=>s.id===cur.id):-1;i=(i+d+shown.length)%shown.length;play(shown[i])}
 
 au.addEventListener('playing',()=>setNow('play'));
 au.addEventListener('waiting',()=>setNow('load'));
-au.addEventListener('error',()=>{if(au.getAttribute('src'))setNow('err')});
+au.addEventListener('error',()=>{if(!hls&&au.getAttribute('src'))setNow('err')});
 
 $('list').addEventListener('click',e=>{
   const f=e.target.closest('[data-f]');
