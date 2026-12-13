@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio</title>
+<meta name="theme-color" content="#12161f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12161f;--card:#1b2130;--line:#2a3245;--ink:#eef1f6;--mute:#8d97ab;--acc:#ff5a3c;--acc2:#ffb03c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;padding-bottom:120px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{padding:20px 20px 8px;max-width:1100px;margin:auto}
+h1{font-size:34px;line-height:1.05;margin:0 0 14px;font-weight:800;display:flex;align-items:center;gap:10px}
+h1 span{color:var(--acc)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px}
+.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+#q{flex:1 1 220px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips button{flex:none;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--mute);font-size:14px}
+.chips button.on{border-color:var(--acc2);color:var(--acc2)}
+main{max-width:1100px;margin:auto;padding:8px 20px}
+#info{color:var(--mute);font-size:14px;margin:4px 0 12px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.st{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;width:100%}
+.st:hover{border-color:#3d4862}
+.st.playing{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.logo{width:52px;height:52px;border-radius:10px;flex:none;background:#262e40 center/cover no-repeat;display:grid;place-items:center;font-weight:800;color:var(--acc2);font-size:18px;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+.meta{flex:1}
+.meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.meta small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav{background:none;border:0;font-size:22px;width:44px;height:44px;color:var(--mute);flex:none}
+.fav.on{color:var(--acc2)}
+#player{position:fixed;left:0;right:0;bottom:0;background:#0c0f16ee;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px 20px}
+#player .in{max-width:1100px;margin:auto;display:flex;align-items:center;gap:14px}
+#pp{width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:22px;flex:none}
+#pp:disabled{opacity:.4}
+.ctl{background:none;border:0;font-size:20px;width:44px;height:44px;color:var(--ink);flex:none}
+#now b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#now small{color:var(--mute);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#now{flex:1}
+#vol{width:110px;accent-color:var(--acc)}
+.eq{display:inline-flex;gap:2px;height:14px;align-items:end;margin-left:6px}
+.eq i{width:3px;background:var(--acc);animation:eq .9s infinite ease-in-out}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:3px}50%{height:14px}}
+@media(max-width:600px){#vol,.hide-s{display:none}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="20" width="52" height="36" rx="8" fill="#ff5a3c"/><circle cx="22" cy="38" r="9" fill="#12161f"/><rect x="36" y="30" width="16" height="4" rx="2" fill="#12161f"/><rect x="36" y="40" width="16" height="4" rx="2" fill="#12161f"/><path d="M14 20 46 6" stroke="#ffb03c" stroke-width="4" stroke-linecap="round"/></svg>Radio<span>.</span></h1>
+  <div class="bar">
+    <div class="tabs bar" role="group" aria-label="Sezioni">
+      <button id="t-it" aria-pressed="true">Italia</button>
+      <button id="t-fav" aria-pressed="false">Preferite</button>
+      <button id="t-world" aria-pressed="false">Mondo</button>
+    </div>
+    <input id="q" type="search" placeholder="Cerca una radio (es. Deejay, RTL, Rai)…" autocomplete="off">
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <p id="info">Caricamento delle radio…</p>
+  <div id="list"></div>
+</main>
+<div id="player">
+  <div class="in">
+    <button class="ctl hide-s" id="prev" aria-label="Radio precedente">⏮</button>
+    <button id="pp" aria-label="Play" disabled>▶</button>
+    <button class="ctl hide-s" id="next" aria-label="Radio successiva">⏭</button>
+    <div class="logo" id="plogo"></div>
+    <div id="now"><b>Scegli una radio</b><small>Tocca una stazione per ascoltarla</small></div>
+    <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+  </div>
+</div>
+<audio id="au" preload="none"></audio>
+<script>
+{
+const SERVERS=['de1','de2','fi1','nl1','at1'].map(s=>`https://${s}.api.radio-browser.info`);
+const $=id=>document.getElementById(id);
+const au=$('au');
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const GENRES=['Tutte','pop','rock','news','talk','dance','jazz','classical','80s','90s','italian','hits','sport','roma'];
+let tab='it',genre='Tutte',italy=[],shown=[],world=[],favs=ls.get('favs',[]),cur=null,searchT;
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=a=>{const seen=new Set();return a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https://')&&!s.hls&&s.lastcheckok).filter(s=>{const k=s.name.trim().toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,logo:s.favicon&&s.favicon.startsWith('https://')?s.favicon:'',tags:(s.tags||'').toLowerCase(),city:s.state||'',country:s.country||'',codec:s.codec,br:s.bitrate}))};
+
+async function api(path){
+  for(const s of SERVERS.sort(()=>Math.random()-.5)){
+    try{const r=await fetch(s+path,{headers:{'Accept':'application/json'}});if(r.ok)return await r.json()}catch{}
+  }
+  throw new Error('offline');
+}
+
+async function loadItaly(){
+  const cached=ls.get('italy',null);
+  if(cached&&Date.now()-cached.t<86400000){italy=cached.d;render()}
+  try{
+    const d=await api('/json/stations/search?countrycode=IT&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=600');
+    italy=clean(d);ls.set('italy',{t:Date.now(),d:italy});render();
+  }catch{if(!italy.length)$('info').textContent='Impossibile caricare le radio: controlla la connessione.'}
+}
+
+async function searchWorld(q){
+  $('info').textContent='Ricerca in corso…';
+  try{world=clean(await api('/json/stations/search?name='+encodeURIComponent(q)+'&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=120'));render()}
+  catch{$('info').textContent='Ricerca non riuscita, riprova.'}
+}
+
+function initials(n){return esc(n.replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'R')}
+function logoHtml(s){return s.logo?`<img src="${esc(s.logo)}" alt="" loading="lazy" onerror="this.parentNode.textContent='${initials(s.name)}'">`:initials(s.name)}
+
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  let src=tab==='fav'?favs:tab==='world'?world:italy;
+  if(tab!=='world'){
+    if(q)src=src.filter(s=>s.name.toLowerCase().includes(q)||s.tags.includes(q)||s.city.toLowerCase().includes(q));
+    if(genre!=='Tutte')src=src.filter(s=>s.tags.includes(genre)||s.city.toLowerCase().includes(genre));
+  }
+  shown=src;
+  $('chips').style.display=tab==='world'?'none':'flex';
+  $('info').textContent=tab==='world'&&!world.length?'Scrivi il nome di una radio di qualsiasi paese e premi Invio.':tab==='fav'&&!favs.length?'Nessuna preferita: tocca ☆ accanto a una radio per salvarla qui.':`${src.length} radio`;
+  $('list').innerHTML=src.map((s,i)=>{const f=favs.some(x=>x.id===s.id);const sub=[s.city||s.country,s.tags.split(',').slice(0,2).join(', ')].filter(Boolean).join(' · ');
+    return `<div class="st${cur&&cur.id===s.id?' playing':''}" data-i="${i}" role="button" tabindex="0"><div class="logo">${logoHtml(s)}</div><div class="meta"><b>${esc(s.name)}</b><small>${esc(sub)}</small></div><button class="fav${f?' on':''}" data-f="${i}" aria-label="${f?'Togli dalle':'Aggiungi alle'} preferite">${f?'★':'☆'}</button></div>`}).join('');
+}
+
+function setNow(state){
+  if(!cur)return;
+  $('plogo').innerHTML=logoHtml(cur);
+  const sub=state==='load'?'Connessione…':state==='err'?'Stream non disponibile, prova un\'altra radio':state==='play'?'In diretta <span class="eq"><i></i><i></i><i></i></span>':'In pausa';
+  $('now').innerHTML=`<b>${esc(cur.name)}</b><small>${sub}</small>`;
+  $('pp').textContent=state==='play'||state==='load'?'⏸':'▶';
+  $('pp').setAttribute('aria-label',state==='play'?'Pausa':'Play');
+  $('pp').disabled=false;
+  document.title=state==='play'?`▶ ${cur.name}`:'Radio';
+}
+
+function play(s){
+  cur=s;ls.set('last',s);
+  au.src=s.url;setNow('load');
+  au.play().catch(()=>setNow('err'));
+  if('mediaSession' in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:'Radio in diretta',artwork:s.logo?[{src:s.logo,sizes:'512x512'}]:[]});
+  }
+  render();
+}
+function toggle(){if(!cur)return;if(au.paused){au.src=cur.url;setNow('load');au.play().catch(()=>setNow('err'))}else{au.pause();au.removeAttribute('src');au.load();setNow('pause')}}
+function step(d){if(!shown.length)return;let i=cur?shown.findIndex(s=>s.id===cur.id):-1;i=(i+d+shown.length)%shown.length;play(shown[i])}
+
+au.addEventListener('playing',()=>setNow('play'));
+au.addEventListener('waiting',()=>setNow('load'));
+au.addEventListener('error',()=>{if(au.getAttribute('src'))setNow('err')});
+
+$('list').addEventListener('click',e=>{
+  const f=e.target.closest('[data-f]');
+  if(f){const s=shown[f.dataset.f];const k=favs.findIndex(x=>x.id===s.id);k>=0?favs.splice(k,1):favs.push(s);ls.set('favs',favs);render();return}
+  const c=e.target.closest('[data-i]');if(c)play(shown[c.dataset.i]);
+});
+$('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i)play(shown[e.target.dataset.i])});
+$('pp').onclick=toggle;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('vol').value=ls.get('vol',0.8);au.volume=$('vol').value;
+$('vol').oninput=e=>{au.volume=e.target.value;ls.set('vol',e.target.value)};
+for(const t of['it','fav','world'])$('t-'+t).onclick=()=>{tab=t;for(const x of['it','fav','world'])$('t-'+x).setAttribute('aria-pressed',x===t);$('q').placeholder=t==='world'?'Cerca radio nel mondo e premi Invio…':'Cerca una radio (es. Deejay, RTL, Rai)…';render()};
+$('q').addEventListener('input',()=>{if(tab!=='world'){clearTimeout(searchT);searchT=setTimeout(render,150)}});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&tab==='world'&&$('q').value.trim())searchWorld($('q').value.trim())});
+$('chips').innerHTML=GENRES.map(g=>`<button data-g="${g}" class="${g===genre?'on':''}">${g==='Tutte'?'Tutte':g[0].toUpperCase()+g.slice(1)}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;genre=b.dataset.g;for(const x of $('chips').children)x.classList.toggle('on',x===b);render()};
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play',toggle);
+  navigator.mediaSession.setActionHandler('pause',toggle);
+  navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));
+  navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));
+}
+const last=ls.get('last',null);if(last){cur=last;setNow('pause')}
+loadItaly();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
