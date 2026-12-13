@@ -111,7 +111,7 @@ const E={};for(const id of['q','list','info','chips','pp','prev','next','plogo',
 const au=E.au;
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const GENRES=['Tutte','pop','rock','news','talk','dance','jazz','classical','80s','90s','italian','hits','sport'];
-const PRIORITY=['rai radio 1','rai radio 2','rai radio 3','rtl 102.5','radio deejay','radio 105','radio italia','virgin radio','radio kiss kiss','m2o','radio capital','r101','radio monte carlo','rds','radio 24','radio subasio','radio freccia','radio zeta','radio radio','radio rock'];
+const PRIORITY=['rai radio 1','rai radio 2','rai radio 3','rtl 102.5','radio deejay','radio 105 network','radio 105','radio italia solo musica italiana','radio italia','virgin radio italy','virgin radio','radio kiss kiss','kiss kiss','m2o','radio capital','r101','radio monte carlo','radio montecarlo','rds','rds radio dimensione suono','radio 24','radio 24 il sole 24 ore','radio subasio','radio freccia','radio zeta','radio radio','radio rock'];
 const TABS=['fav','it','roma','world'];
 let hls=null,favs=ls.get('favs',[]),tab=favs.length?'fav':'it',genre='Tutte',italy=[],roma=[],world=[],shown=[],cur=null,want=false,retries=0,retryT,watchT,metaT,track='',searchT,sleepEnd=0,sleepT;
 
@@ -124,7 +124,7 @@ function clean(a){
    .filter(s=>{const k=norm(s.name);if(!k||seen.has(k))return false;seen.add(k);return true})
    .map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved.replace(/^http:/,'https:'),logo:s.favicon&&s.favicon.startsWith('https://')?s.favicon:'',tags:(s.tags||'').toLowerCase(),city:s.state||'',country:s.country||'',clicks:s.clickcount||0}));
 }
-function prio(n){n=norm(n);const i=PRIORITY.findIndex(p=>n===p||(n.startsWith(p)&&n.length<=p.length+10));return i<0?999:i}
+function prio(n){n=norm(n);let i=PRIORITY.indexOf(n);if(i>=0)return i;i=PRIORITY.findIndex(p=>n.startsWith(p+' ')&&n.length<=p.length+12);return i<0?999:100+i}
 function rank(a){return a.map((s,i)=>[prio(s.name),i,s]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2])}
 
 async function api(path){
@@ -134,19 +134,19 @@ async function api(path){
   throw new Error('offline');
 }
 async function loadItaly(){
-  const c=ls.get('italy3',null);
+  const c=ls.get('italy4',null);
   if(c&&Date.now()-c.t<86400000){italy=c.d;render()}
-  try{italy=rank(clean(await api('/json/stations/search?countrycode=IT&hidebroken=true&order=clickcount&reverse=true&limit=800')));ls.set('italy3',{t:Date.now(),d:italy});render()}
+  try{italy=rank(clean(await api('/json/stations/search?countrycode=IT&hidebroken=true&order=clickcount&reverse=true&limit=800')));ls.set('italy4',{t:Date.now(),d:italy});render()}
   catch{if(!italy.length&&tab==='it')E.info.textContent='Impossibile caricare le radio: controlla la connessione.'}
 }
 async function loadRoma(){
-  const c=ls.get('roma1',null);
+  const c=ls.get('roma2',null);
   if(c&&Date.now()-c.t<86400000){roma=c.d;return render()}
   E.info.textContent='Caricamento delle radio di Roma…';
-  const qs=['/json/stations/search?countrycode=IT&state=Lazio&hidebroken=true&order=clickcount&reverse=true&limit=200','/json/stations/search?tag=roma&hidebroken=true&order=clickcount&reverse=true&limit=200','/json/stations/search?countrycode=IT&name=roma&hidebroken=true&order=clickcount&reverse=true&limit=200','/json/stations/search?countrycode=IT&state=Roma&hidebroken=true&order=clickcount&reverse=true&limit=200'];
+  const qs=['/json/stations/search?countrycode=IT&state=Lazio&hidebroken=true&order=clickcount&reverse=true&limit=200','/json/stations/search?tag=roma&tagExact=true&countrycode=IT&hidebroken=true&order=clickcount&reverse=true&limit=200','/json/stations/search?countrycode=IT&name=roma&hidebroken=true&order=clickcount&reverse=true&limit=200','/json/stations/search?countrycode=IT&state=Roma&hidebroken=true&order=clickcount&reverse=true&limit=200'];
   const rs=await Promise.allSettled(qs.map(api));
   const all=rs.flatMap(r=>r.status==='fulfilled'?r.value:[]).sort((a,b)=>(b.clickcount||0)-(a.clickcount||0));
-  roma=clean(all);ls.set('roma1',{t:Date.now(),d:roma});render();
+  roma=clean(all).filter(s=>prio(s.name)===999&&(/lazio|roma|rome/i.test(s.city)||/\b(roma|rome)\b/i.test(s.name+' '+s.tags)));ls.set('roma2',{t:Date.now(),d:roma});render();
 }
 async function searchWorld(q){
   E.info.textContent='Ricerca in corso…';
@@ -194,6 +194,7 @@ function setNow(st){
 }
 function setTrack(t){
   t=(t||'').replace(/\s+/g,' ').trim();
+  const so=t.match(/^Song\*([^*]+)\*([^*]+)/i);if(so)t=`${so[2]} - ${so[1]}`;else if(/^[A-Za-z]+\*/.test(t))return;
   if(!t||/^(-|\s)*$/.test(t)||t===track)return;
   track=t;if(state==='play')setNow('play');updateSession();
 }
