@@ -144,6 +144,7 @@ main{max-width:1100px;margin:auto;padding:8px 20px}
 <script>
 {
 const SERVERS=['de1','de2','fi1','nl1','at1'].map(s=>`https://${s}.api.radio-browser.info`);
+let loading=true;
 const E={};for(const id of['q','list','info','chips','pp','prev','next','plogo','now','vol','sl','mini','slmenu','player','au','np','np-bg','np-close','np-art','np-name','np-state','np-track','np-prev','np-pp','np-next','np-fav','np-sl','np-mini','np-vol'])E[id]=document.getElementById(id);
 const au=E.au;
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -165,16 +166,19 @@ function prio(n){n=norm(n);let i=PRIORITY.indexOf(n);if(i>=0)return i;i=PRIORITY
 function rank(a){return a.map((s,i)=>[prio(s.name),i,s]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2])}
 
 async function api(path){
-  for(const s of [...SERVERS].sort(()=>Math.random()-.5)){
-    try{const r=await fetch(s+path,{headers:{'Accept':'application/json'}});if(r.ok)return await r.json()}catch{}
+  const list=[...SERVERS].sort(()=>Math.random()-.5);list.push('https://all.api.radio-browser.info');
+  for(const s of list){
+    const c=new AbortController(),to=setTimeout(()=>c.abort(),8000);
+    try{const r=await fetch(s+path,{signal:c.signal});if(r.ok){const j=await r.json();clearTimeout(to);return j}}catch{}
+    clearTimeout(to);
   }
   throw new Error('offline');
 }
 async function loadItaly(){
   const c=ls.get('italy4',null);
   if(c&&Date.now()-c.t<86400000){italy=c.d;render()}
-  try{italy=rank(clean(await api('/json/stations/search?countrycode=IT&hidebroken=true&order=clickcount&reverse=true&limit=800')));ls.set('italy4',{t:Date.now(),d:italy});render()}
-  catch{if(!italy.length&&tab==='it')E.info.textContent='Impossibile caricare le radio: controlla la connessione.'}
+  try{italy=rank(clean(await api('/json/stations/search?countrycode=IT&hidebroken=true&order=clickcount&reverse=true&limit=800')));loading=false;ls.set('italy4',{t:Date.now(),d:italy});render()}
+  catch{loading=false;if(!italy.length&&tab==='it')E.info.textContent='Impossibile caricare le radio: controlla la connessione e riapri l\'app.'}
 }
 async function loadRoma(){
   const c=ls.get('roma2',null);
@@ -203,7 +207,7 @@ function render(){
   }
   shown=src;
   E.chips.style.display=tab==='world'||tab==='fav'?'none':'flex';
-  E.info.textContent=tab==='world'&&!world.length?'Scrivi il nome di una radio di qualsiasi paese e premi Invio.':tab==='fav'&&!favs.length?'Nessuna preferita: tocca ☆ accanto a una radio per salvarla qui. Le prime nove si avviano con i tasti 1-9.':tab==='fav'?`${src.length} preferite · tasti 1-9 per avviarle · frecce per riordinarle`:`${src.length} radio`;
+  E.info.textContent=tab==='world'&&!world.length?'Scrivi il nome di una radio di qualsiasi paese e premi Invio.':tab==='fav'&&!favs.length?'Nessuna preferita: tocca ☆ accanto a una radio per salvarla qui. Le prime nove si avviano con i tasti 1-9.':tab==='fav'?`${src.length} preferite · tasti 1-9 per avviarle · frecce per riordinarle`:tab==='it'&&!italy.length&&loading?'Caricamento delle radio…':`${src.length} radio`;
   E.list.innerHTML=src.map((s,i)=>{
     const f=favs.some(x=>x.id===s.id),fi=favs.findIndex(x=>x.id===s.id);
     const sub=[s.city||s.country,s.tags.split(',').slice(0,2).join(', ')].filter(Boolean).join(' · ');
