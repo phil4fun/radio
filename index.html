@@ -322,8 +322,8 @@ function toggle(){if(!cur)return;if(want){want=false;stop();setNow('pause')}else
 function step(d){if(!shown.length)return;let i=cur?shown.findIndex(s=>s.id===cur.id):-1;i=(i+d+shown.length)%shown.length;play(shown[i])}
 
 au.addEventListener('playing',()=>{retries=0;clearTimeout(watchT);setNow('play')});
-au.addEventListener('waiting',()=>{if(want)watchdog()});
-au.addEventListener('stalled',()=>{if(want)watchdog()});
+au.addEventListener('waiting',()=>{if(want){setNow('load');watchdog()}});
+au.addEventListener('stalled',()=>{if(want){setNow('load');watchdog()}});
 au.addEventListener('ended',()=>{if(want)fail()});
 au.addEventListener('error',()=>{if(!hls&&want&&au.getAttribute('src'))fail()});
 window.addEventListener('online',()=>{if(want&&state!=='play'){retries=0;start(true)}});
